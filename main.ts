@@ -22,12 +22,13 @@
 //                  drawdown ran to 0.562, breaching the 0.50 bar).
 //
 // Revisions in this file, all concrete:
-//   1. Entries: net inflow >= 1.0 SOL per 30-trade window, >= 7
+//   1. Entries: net inflow >= 1.5 SOL per 30-trade window, >= 7
 //      distinct buyers, largest buyer <= 45% of buys, window rise in
-//      [+5%, +45%] with accel >= +2.5pp, and a dip band (price 2-10%
+//      [+5%, +45%] with accel >= +4pp, and a dip band (price 3-8%
 //      below the window high) so buys land on pullbacks instead of the
-//      top tick; max 2 entries per coin per run and a 2000-slot
-//      cooldown after an exit kill the re-entry churn.
+//      top tick; max 2 entries per coin per run, one (top-ranked) entry
+//      per batch, and a 3000-slot cooldown after an exit kill the
+//      re-entry churn.
 //   2. Sizing: concurrent candidates ranked by signal strength, the
 //      strongest stakes 3x the 6%-of-equity base (compounded), buys
 //      clamped to 70% of the 1%-of-reserve cap so rising coins fill,
@@ -71,18 +72,18 @@ const SOL = LAMPORTS_PER_SOL;
 const WINDOW = 30;                     // trades backing one signal
 const MIN_TRADES = 20;                 // history required before any entry (v1: none)
 const MAX_WINDOW_SPAN = 900;           // the window must span <= 900 slots (fresh wave, not drift)
-const MIN_NET_INFLOW = 1_000_000_000n; // +1.0 SOL net buy flow over the window (0.5 passed 4999 candidates)
+const MIN_NET_INFLOW = 1_500_000_000n; // +1.5 SOL net buy flow over the window (0.5 passed 4999 candidates)
 const MIN_BUYERS = 7;                  // distinct buyers in the window (v1: 3)
 const MAX_BUYER_SHARE = 0.45;          // largest buyer <= 45% of window buys (v1: 0.60)
 const MIN_RISE = 0.05;                 // window price move >= +5% — in the rise band, not its bottom
 const MAX_RISE = 0.45;                 // ...but not already vertical
-const MIN_ACCEL = 0.025;               // newer half out-climbs older half by >= 2.5pp
+const MIN_ACCEL = 0.04;                // newer half out-climbs older half by >= 4pp
 const MIN_BUY_DOM = 0.60;              // buys >= 60% of window flow
 const MIN_RESERVE = 1_000_000_000n;    // real SOL reserve >= 1 SOL
-const DIP_LO = 0.90;                   // dip band: the entry trade sits 2-10% below the window
-const DIP_HI = 0.98;                   // high — buy the pullback, not the top tick
+const DIP_LO = 0.92;                   // dip band: the entry trade sits 3-8% below the window
+const DIP_HI = 0.97;                   // high — buy the pullback, not the top tick
 const MAX_MINT_ENTRIES = 2;            // entries per coin per run (churn brake)
-const COOLDOWN_SLOTS = 2000;           // after an exit, no re-entry on that coin for 2000 slots
+const COOLDOWN_SLOTS = 3000;           // after an exit, no re-entry on that coin for 3000 slots
 
 // (4) exits — earlier, tighter, plus the fade exit and the harder rider
 const ARM_GAIN = 0.04;                 // trail arms at +4% over entry
@@ -102,7 +103,7 @@ const BASE_PCT = 0.06;                 // base stake = 6% of equity, compounded
 const TOP_MULT = 3;                    // strongest concurrent candidate stakes 3x base (v1: flat 1x)
 const POS_FRACTION = 0.15;             // never more than 15% of equity in one coin
 const MIN_BUY = 50_000_000n;           // strategy buys below 0.05 SOL are fee fodder (v1: 0.01)
-const MAX_NEW_ENTRIES = 2;             // new entries per batch
+const MAX_NEW_ENTRIES = 1;             // one entry per batch — only the top-ranked candidate
 const CAP_USE_NUM = 7n;                // buys clamp to 70% of the 1%-of-reserve cap: the harness
 const CAP_USE_DEN = 10n;               // caps against a pre-batch reserve, so full-cap buys on
                                        // rising coins were rejected 2137/2691 times (measured)
